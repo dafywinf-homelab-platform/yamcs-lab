@@ -1,7 +1,7 @@
 # The quickstart's spacecraft simulator: replays testdata.ccsds to Yamcs over UDP and counts the commands it gets.
 #   docker build -t simulator .
 #   docker run simulator --tm_host <yamcs> --tc_host 0.0.0.0
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 RUN useradd --system --uid 10001 simulator
 WORKDIR /app
