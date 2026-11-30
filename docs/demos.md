@@ -129,10 +129,7 @@ curl -s "$B/archive/myproject/parameters/myproject/Height/samples?start=$(date -
 
 The archive is RocksDB in the pod's 5 GiB Longhorn volume (`/yamcs/data`), so it survives restarts.
 
-## Ideas for next demos
+## Next
 
-* **Command verification:** have the simulator send an acknowledgement packet, so a command goes on to *completed*
-  as on a real spacecraft (XTCE `CommandVerifier`).
-* **Scripting:** the [Yamcs Python client](https://docs.yamcs.org/python-yamcs-client/) to subscribe to telemetry and
-  send commands from a notebook.
-* **Transfer frames, PUS services, CFDP file transfer:** Yamcs supports them; its own repo has examples.
+The [learning path](learning-path.md) lists the next tasks (the orbit on a map, Open MCT, a PUS mission, transfer
+frames, CFDP, cFS, real satellite data), what each shows, and the terms that go with it.

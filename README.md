@@ -57,4 +57,5 @@ Start the simulator first: see [the command host](docs/release-and-delivery.md#t
 
 How releases are made and reach SIT: [Release and delivery](docs/release-and-delivery.md).
 
-To see how mission control and CCSDS work, try the [demos](docs/demos.md) against SIT.
+To see how mission control and CCSDS work, try the [demos](docs/demos.md) against SIT; the
+[learning path](docs/learning-path.md) has the next steps, the tools for each, and a glossary.
