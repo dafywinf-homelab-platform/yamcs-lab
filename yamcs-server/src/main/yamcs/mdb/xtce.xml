@@ -60,6 +60,22 @@
 				<UnitSet />
 				<FloatDataEncoding sizeInBits="32" />
 			</FloatParameterType>
+			<!-- Battery voltage with alarm limits. The recorded flight data charges from 0 V to about 11.5 V each orbit, so
+			     the alarm goes WATCH above 9 V, WARNING above 10 V and CRITICAL above 11 V near the top of every charge,
+			     and clears when the voltage drops. A range is the allowed interval: outside it, that level applies. -->
+			<FloatParameterType name="battery_voltage_t">
+				<UnitSet>
+					<Unit>V</Unit>
+				</UnitSet>
+				<FloatDataEncoding sizeInBits="32" />
+				<DefaultAlarm>
+					<StaticAlarmRanges>
+						<WatchRange maxInclusive="9" />
+						<WarningRange maxInclusive="10" />
+						<CriticalRange maxInclusive="11" />
+					</StaticAlarmRanges>
+				</DefaultAlarm>
+			</FloatParameterType>
 			<BooleanParameterType name="bool_t">
 				<UnitSet />
 				<IntegerDataEncoding sizeInBits="8" />
@@ -99,8 +115,8 @@
 			<Parameter name="Velocity" parameterTypeRef="vec3_t" />
 			<Parameter name="Latitude" parameterTypeRef="float_t" />
 			<Parameter name="Longitude" parameterTypeRef="float_t" />
-			<Parameter name="Battery1_Voltage" parameterTypeRef="float_t" />
-			<Parameter name="Battery2_Voltage" parameterTypeRef="float_t" />
+			<Parameter name="Battery1_Voltage" parameterTypeRef="battery_voltage_t" />
+			<Parameter name="Battery2_Voltage" parameterTypeRef="battery_voltage_t" />
 			<Parameter name="Battery1_Temp" parameterTypeRef="float_t" />
 			<Parameter name="Battery2_Temp" parameterTypeRef="float_t" />
 			<Parameter name="Magnetometer" parameterTypeRef="vec3_t" />
