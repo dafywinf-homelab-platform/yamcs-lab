@@ -14,8 +14,8 @@ PR (Conventional Commit title) ──squash──▶ main
 
 | Component | Folder | Tag | Image |
 |---|---|---|---|
-| Yamcs | `yamcs-server/` | `yamcs-server-vX.Y.Z` | `ghcr.io/dafywinf/yamcs-server` |
-| Simulator | `simulator/` | `simulator-vX.Y.Z` | `ghcr.io/dafywinf/yamcs-simulator` |
+| Yamcs | `yamcs-server/` | `yamcs-server-vX.Y.Z` | `ghcr.io/dafywinf-homelab-platform/yamcs-server` |
+| Simulator | `simulator/` | `simulator-vX.Y.Z` | `ghcr.io/dafywinf-homelab-platform/yamcs-simulator` |
 
 The PR title decides the version: `fix:` patch, `feat:` minor, `feat!:` major; `chore:`, `docs:`, `ci:`, `test:`,
 `refactor:` release nothing. Only commits that touch a component's folder count towards its release.
