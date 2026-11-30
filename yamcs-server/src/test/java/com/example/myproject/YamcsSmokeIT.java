@@ -109,6 +109,21 @@ class YamcsSmokeIT {
     }
 
     @Test
+    void checksBatteryVoltageAgainstItsAlarmLimits() throws Exception {
+        String parameter = "/" + INSTANCE + "/Battery1_Voltage";
+        JsonObject definition = get("/api/mdb/" + INSTANCE + "/parameters" + parameter);
+
+        assertThat(definition.toString()).contains("staticAlarmRange", "WATCH", "WARNING", "CRITICAL");
+
+        // A live value carries a monitoring result only when it was checked against limits. The replay is too slow
+        // to reach the limits here, so this checks the checking, not an alarm
+        eventually("Battery1_Voltage has a monitoring result", () -> {
+            JsonObject value = getQuietly("/api/processors/" + INSTANCE + "/realtime/parameters" + parameter);
+            return value != null && value.has("monitoringResult");
+        });
+    }
+
+    @Test
     void sendsACommandToTheSimulator() throws Exception {
         HttpResponse<String> issued = http.send(HttpRequest.newBuilder(url("/api/processors/" + INSTANCE
                 + "/realtime/commands/" + INSTANCE + "/SwitchVoltageOn"))

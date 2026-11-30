@@ -52,7 +52,9 @@ Start the simulator first: see [the command host](docs/release-and-delivery.md#t
 | | What | Where |
 |---|---|---|
 | yamcs-server unit tests | `MyPacketPreprocessor` (sequence counts, short packets), `MyCommandPostprocessor` (length, sequence count, command history) | `./mvnw test` |
-| yamcs-server smoke test | The release image and the simulator in Docker: MDB loaded, telemetry received and decoded, a command reaches the simulator, archive in `/yamcs/data` | `./mvnw verify` (needs Docker) |
+| yamcs-server smoke test | The release image and the simulator in Docker: MDB loaded, telemetry received and decoded, battery voltage checked against its alarm limits, a command reaches the simulator, archive in `/yamcs/data` | `./mvnw verify` (needs Docker) |
 | simulator | ruff, packet reading, keeps sending while Yamcs is unreachable | `cd simulator && pip install -r requirements-dev.txt && ruff check . && pytest` |
 
 How releases are made and reach SIT: [Release and delivery](docs/release-and-delivery.md).
+
+To see how mission control and CCSDS work, try the [demos](docs/demos.md) against SIT.
