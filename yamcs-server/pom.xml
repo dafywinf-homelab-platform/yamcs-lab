@@ -17,7 +17,7 @@
     Update this to the latest Yamcs release.
     Check https://github.com/yamcs/yamcs/releases
     -->
-    <yamcsVersion>5.13.7</yamcsVersion>
+    <yamcsVersion>5.14.1</yamcsVersion>
 
     <revision>0.0.0-SNAPSHOT</revision>
     <java.version>21</java.version>
