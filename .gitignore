@@ -1,0 +1,27 @@
+# Build output (Maven, and the simulator's test reports)
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# Yamcs data from ./mvnw yamcs:run outside target/
+yamcs-data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Allure
+**/allure-results/
+**/allure-report/
+
+# Release tooling (package.json)
+node_modules/
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.env

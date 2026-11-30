@@ -1,0 +1,231 @@
+name: yamcs-server CI
+
+on:
+  push:
+    branches: [ "**" ]
+    paths:
+      - 'yamcs-server/**'
+      - 'simulator/**'            # the smoke test runs the simulator against Yamcs
+      - '.github/workflows/yamcs-server-ci.yml'
+      - 'release.config.mjs'
+      - 'release/**'
+      - 'package*.json'
+  pull_request:
+    branches: [ "main", "master" ]
+    paths:
+      - 'yamcs-server/**'
+      - 'simulator/**'
+      - '.github/workflows/yamcs-server-ci.yml'
+      - 'release.config.mjs'
+      - 'release/**'
+      - 'package*.json'
+  # Rebuild the image of an existing release (e.g. if it was deleted from GHCR); tests run on main first
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Existing release to rebuild, e.g. 1.1.0 (tag yamcs-server-v1.1.0)'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tests: ${{ steps.summary.outputs.headline }}
+      report-url: ${{ steps.report-artifact.outputs.artifact-url }}
+    # Set the default working directory for all 'run' commands in this job
+    defaults:
+      run:
+        working-directory: ./yamcs-server
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+
+    # Unit tests, then (after package has built the bundle) the smoke test: the release image and the simulator in
+    # Docker, telemetry in and a command out
+    - name: Build and test yamcs-server
+      run: ./mvnw clean verify --batch-mode -ntp
+
+    # Test reports, also when tests fail: a summary on the run page, and the Allure report as one HTML file under
+    # the run's Artifacts. On main the raw results also go to the report job, which publishes them to GitHub Pages
+    - name: Test summary
+      id: summary
+      if: ${{ !cancelled() }}
+      run: |
+        python3 -I ../.github/scripts/test-summary.py "yamcs-server" target/surefire-reports > "$RUNNER_TEMP/tests.md"
+        cat "$RUNNER_TEMP/tests.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "headline=$(head -1 "$RUNNER_TEMP/tests.md" | sed 's/^### //')" >> "$GITHUB_OUTPUT"
+
+    - name: Allure report
+      if: ${{ !cancelled() && hashFiles('yamcs-server/target/allure-results/*') != '' }}
+      run: ../.github/scripts/allure.sh generate --single-file --clean target/allure-results -o target/allure-report
+
+    - uses: actions/upload-artifact@v7
+      id: report-artifact
+      if: ${{ !cancelled() }}
+      with:
+        name: yamcs-server-allure-report
+        path: yamcs-server/target/allure-report/index.html
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Link the report
+      if: ${{ !cancelled() && steps.report-artifact.outputs.artifact-url != '' }}
+      env:
+        URL: ${{ steps.report-artifact.outputs.artifact-url }}
+      run: echo "**Allure report:** [download]($URL), unzip, then open \`index.html\`" >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      with:
+        name: yamcs-server-allure-results
+        path: yamcs-server/target/allure-results
+        if-no-files-found: ignore
+        retention-days: 1
+
+  # On main, pass or fail: publish the Allure report to GitHub Pages at <owner>.github.io/<repo>/yamcs-server/, with
+  # trend graphs across runs. One publish per service at a time; the script handles a race with the other service
+  report:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: allure-pages-yamcs-server
+      cancel-in-progress: false
+    permissions:
+      contents: write   # push the report to the gh-pages branch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      # Missing if the build stopped before the tests ran; the script then only warns
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: yamcs-server-allure-results
+          path: allure-results
+      - name: Publish the yamcs-server report
+        run: .github/scripts/publish-allure-report.sh yamcs-server allure-results
+
+  # On a PR, pass or fail: one comment per service with the test result and the report link, updated in place on
+  # each push. A fork's PR gets a read-only token, so the comment is skipped there; the run page still has the links
+  pr-comment:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.outputs.tests != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # comment on the PR
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment on the PR
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SERVICE: yamcs-server
+          TESTS: ${{ needs.build.outputs.tests }}
+          REPORT_URL: ${{ needs.build.outputs.report-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/comment-test-report.sh
+
+  # On main only, after the tests pass: semantic-release reads the Conventional Commits that touched yamcs-server/
+  # since its last tag and, if any is a feat or fix, tags yamcs-server-vX.Y.Z and creates a GitHub Release
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # One release at a time per service, so two quick merges can't both claim the same version
+    concurrency: release-yamcs-server
+    permissions:
+      contents: write   # push the tag, create the GitHub Release
+      issues: write     # open an issue if a release fails
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # all commits and tags: the next version is worked out from history
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci
+      - id: release
+        run: npx semantic-release
+        env:
+          SERVICE: yamcs-server
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # After a release (or a manual rebuild): build the Yamcs bundle at the release tag with that version, then push the image
+  # to GHCR as :<version> (what the deploy repo and Renovate follow) and :sha-<commit> (look-up by commit)
+  image:
+    needs: [build, release]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (needs.release.outputs.version != '' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # push to ghcr.io/${{ github.repository_owner }}
+    env:
+      VERSION: ${{ needs.release.outputs.version || inputs.version }}
+      IMAGE: ghcr.io/${{ github.repository_owner }}/yamcs-server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: yamcs-server-v${{ env.VERSION }}
+      - id: commit
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+      # Tests already passed for this commit in the build job
+      - name: Package $VERSION
+        working-directory: ./yamcs-server
+        run: ./mvnw package --batch-mode -ntp -DskipTests -Drevision="$VERSION"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: ./yamcs-server
+          file: ./yamcs-server/docker/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:sha-${{ steps.commit.outputs.short }}
+          # source links the package to this repo in GHCR; revision is the exact commit the image was built from
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.title=yamcs-server
+      # Continuous delivery without waiting for Renovate's schedule: ask Mend to run on the deploy repo now that the
+      # image exists. Only on a release from main; never fails the job (Renovate's schedule is the fallback).
+      - name: Ask Renovate to pick up yamcs-server $VERSION
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          RENOVATE_TRIGGER_TOKEN: ${{ secrets.RENOVATE_TRIGGER_TOKEN }}
+          DEPLOY_REPO: dafywinf-homelab-platform/yamcs-lab-deploy
+        run: .github/scripts/trigger-renovate.sh

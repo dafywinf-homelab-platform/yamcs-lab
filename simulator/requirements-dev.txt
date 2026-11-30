@@ -1,0 +1,4 @@
+# Test and lint tools for the simulator (CI and local). The simulator itself needs only the standard library.
+pytest==9.2.0
+allure-pytest==2.16.2
+ruff==0.17.6
